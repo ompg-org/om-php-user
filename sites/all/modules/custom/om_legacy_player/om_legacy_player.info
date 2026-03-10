@@ -1,0 +1,5 @@
+name = OM Legacy Player View 
+description = Legacy player view component for archive.org and granicus.
+core = 7.x
+package = Open Media System
+php = 5.2.4

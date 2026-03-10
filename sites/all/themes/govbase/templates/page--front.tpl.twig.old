@@ -1,0 +1,26 @@
+<div id="page">
+  <div id="main" class="center site-width">
+    {% if page.home_link %}
+      <a href="{{page.home_link}}" id="home-link"><img src="{{page.site_info.om_user_settings_site_logo}}"</img></a>
+    {% endif %}
+    {% if page.home_text %}
+      <div id="home-text">{{page.home_text}}</div>
+    {% endif %}
+    {% render(page.highlighted) %}
+    {{breadcrumb}}
+    <a id="main-content"></a>
+    {% render(page.title_prefix) %}
+    {% if page.site_info.om_user_settings_site_title %}
+      <h1 class="title" id="page-title">{{page.site_info.om_user_settings_site_title}}</h1>
+    {% endif %}
+    {{messages}}
+    {% render(tabs) %}
+    {% render(help) %}
+    {% if action_links %}
+      <ul class="action-links">{% render(action_links) %}</ul>
+    {% endif %}
+    {% render(page.content) %}
+    {{feed_icons}}
+  </div><!-- /#main -->
+  {% render(page.footer) %}
+</div><!-- /#page -->

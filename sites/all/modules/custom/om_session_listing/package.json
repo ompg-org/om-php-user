@@ -1,0 +1,27 @@
+{
+  "name": "om-content-interface",
+  "version": "1.0.0",
+  "description": "Content search and listing interface",
+  "main": "setup.js",
+  "dependencies": {
+    "babel-core": "^6.3.17",
+    "babel-loader": "^6.2.0",
+    "babel-plugin-transform-react-jsx": "^6.3.13",
+    "babel-preset-es2015": "^6.3.13",
+    "babel-preset-react": "^6.3.13",
+    "babel-preset-stage-2": "^6.17.0",
+    "fixed-data-table-2": "^0.8.6",
+    "history": "^4.6.1",
+    "json-loader": "^0.5.4",
+    "moment-timezone": "^0.5.11",
+    "react-router": "^2.6.1",
+    "react-select": "^2.4.3",
+    "webpack": "^1.12.9"
+  },
+  "devDependencies": {},
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "author": "bhiatt",
+  "license": "ISC"
+}

@@ -1,0 +1,55 @@
+<?php
+function om_api_client_schema() {                                                                                                   
+  $schema = array();                                                                                                                
+                                                                                                                                    
+  $schema['cache_om_api_client'] = array(                                                                                           
+    'description' => 'API call cache',                                                                                              
+    'fields' => array(                                                                                                              
+      'id' => array(
+        'description' => 'Cache item id',                                                                                  
+        'type' => 'serial',                                                                                                        
+        'unsigned' => TRUE,
+        'not null' => TRUE,                                                                                                         
+      ),
+      'site_id' => array(                                                                                                           
+        'description' => 'Site identifier string',                                                                                  
+        'type' => 'varchar',                                                                                                        
+        'length' => 256,                                                                                                            
+        'not null' => TRUE,                                                                                                         
+        'default' => '',                                                                                                            
+      ),                                                                                                                            
+      'url' => array(                                                                                                               
+        'description' => 'API call url used as unique id',                                                                          
+        'type' => 'varchar',                                                                                                        
+        'length' => 512,                                                                                                            
+        'not null' => TRUE,                                                                                                         
+        'default' => '',                                                                                                            
+      ),                                                                                                                            
+      'data' => array(
+        'description' => 'Data to cache',
+        'type' => 'blob',
+	'size' => 'big',
+        'not null' => TRUE,
+      ),
+      'type' => array(
+        'description' => 'Buckets to selectively group data',
+        'type' => 'varchar',
+        'length' => 256,
+        'not null' => TRUE,
+        'default' => '',
+      ),
+      'created' => array(                                                                                                           
+        'description' => 'Date and time request was made',                                                                          
+        'type' => 'int',                                                                                                            
+        'not null' => TRUE,                                                                                                         
+        'default' => 0,                                                                                                             
+      ),                                                                                                                            
+    ),                                                                                                                              
+    'unique keys' => array(                                                                                                         
+      'id' => array('id'),                                                                                                        
+    ),                                                                                                                              
+    'primary key' => array('id'),                                                                                                  
+  );                                                                                                                                
+                                                                                                                                    
+  return $schema;                                                                                                               
+}

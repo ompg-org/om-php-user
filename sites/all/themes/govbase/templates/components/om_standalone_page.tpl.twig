@@ -1,0 +1,36 @@
+<div id="standalone-page">
+  {{messages}}
+  <div id="live" class="live clearfix {{live_class}}">
+    {% if not embedded %}
+      <h2>{{ site_info.om_user_settings_site_title }}</h2>
+    {% endif %}
+    <div class="channel">
+      {% if site_info.om_user_settings_status_embed %}
+        <div class="fit-youtube">
+          {{ site_info.om_user_settings_status_embed | raw }}
+        </div>
+      {% endif %}
+    </div>
+    {% if live_categories %}
+      <div class="live-links box">
+        <div class="box-inner">
+          <h3>Live Sessions</h3>
+          {{ live_categories }}
+          <div class="description">
+            {{ site_info.om_user_settings_status_desc }}
+          </div>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <div id="archive" class="listing">
+    {% if site_info.om_user_settings_listing_label %}
+      <h2>{{ site_info.om_user_settings_listing_label }}</h2>
+    {% endif %}
+    <div class="search">
+      {{ search }}
+    </div>
+    {{ listing }}
+  </div>
+</div>

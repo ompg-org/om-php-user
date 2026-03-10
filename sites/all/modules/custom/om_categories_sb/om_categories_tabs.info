@@ -1,0 +1,5 @@
+name = OMF Categories Tabs
+description = Categories Tabs for SB
+package = Open Media System
+core = 7.x
+php = 5.2.4

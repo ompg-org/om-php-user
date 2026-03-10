@@ -1,0 +1,274 @@
+<?php
+
+function om_player_menu() {
+  $menu_items = array();
+
+  $menu_items['embed/player'] = array(
+    'title' => t('OMPG Player'),
+    'page callback' => 'om_player_output',
+    'page arguments' => array(2),
+    'access arguments' => array('access content'), 
+    'type' => MENU_CALLBACK
+  );
+
+  $menu_items['sessions/%/player_css'] = array(
+    'title' => t('Dynamically generated player specific styles'),
+    'page callback' => 'om_player_css',
+    'page arguments' => array(1),
+    'access arguments' => array('access content'),
+    'type' => MENU_CALLBACK
+  );
+
+  return $menu_items;
+}
+
+function om_player_css($session_id) {
+  $css = '/** custom player styles **/'."\n";
+  $site_info = om_api_client_call('sites');
+  $session = om_api_client_call('sessions', $id = $session_id);
+
+  $params = array('hasStartTime' => true, 'isChild' => false, 'status' => 1);
+  $cuepoints = om_api_client_call('cuepoints', $id = false, $context_type = 'session', $context_id = $session_id, $params); 
+  if (!empty($session->live_status)) {
+    $image = $site_info->om_user_settings_live_image; 
+    if ($cuepoints->totalSize > 0) {
+      $css .= '#agenda-main { display: none; }'."\n";
+    }
+  }
+  else {
+    if (!($cuepoints->totalSize > 0)) {
+      $image = $site_info->om_user_settings_ondemand_image;  
+    }
+  } 
+
+  if (!empty($image)) {
+    $css .= '#yt-agenda { background-image: url("'.$image.'"); }'."\n";
+  }
+
+  /**
+  if (is_numeric($session_id)) {
+    if (!empty($site_info->om_user_settings_live_image) && !empty($site_info->om_user_settings_ondemand_image)) {
+      $ytstatus = om_api_client_call('ytstatus', $id = false, $context_type = 'session', $context_id = arg(1), $query = array(), $refresh = true);
+      if (isset($ytstatus->results->live_status)) {
+        $cuepoints = om_api_client_call('cuepoints', $id = false, $context_type = 'session', $context_id = $session_id); 
+        if (empty($ytstatus->results->live_status) || $ytstatus->results->live_status == 'complete') {
+          if (!($cuepoints->totalSize > 0)) {
+            $image = $site_info->om_user_settings_ondemand_image;  
+          }
+        }
+        else {
+          $image = $site_info->om_user_settings_live_image; 
+          if ($cuepoints->totalSize > 0) {
+            $css .= '#agenda-main { display: none; }'."\n";
+          }
+        }
+      }
+      if (!empty($image)) {
+        $css .= '#yt-agenda { background-image: url("'.$image.'"); }'."\n";
+      }
+    }
+  }**/
+
+  header('Content-type: text/css');
+  print $css;
+}
+
+function om_player_output($session_id) {
+  $output = '';
+
+  $output .= om_player_render($session_id);
+
+  $js = drupal_get_js();
+  $output .= $js;
+
+  $css = drupal_get_css();
+  $output .= $css;
+
+  print $output;
+}
+
+function om_player_render($session_id) {
+  $session = om_api_client_call('sessions', $session_id);
+  $output = '';
+
+  if ($session) {
+    if ($session->video_id) {
+      $output = om_player_view($session);
+    }
+    elseif ($session->video_url) {
+      $output = om_legacy_player_view($session);
+    }
+    drupal_add_css(base_path() . 'sessions/'.$session_id.'/player_css', 'external');
+  }
+
+  return $output;
+}
+
+function om_player_view($session, $width = 525, $height = 295) {
+  $params = array('hasStartTime' => true, 'isChild' => false, 'status' => 1);
+  $cuepoints = om_api_client_call('cuepoints', $id = false, $context_type = 'session', $context_id = $session->id, $params); 
+  $settings = om_player_settings($session, $width, $height);
+  $video = '';
+  $embed_url = '';
+
+  if (!$settings) {
+    return '';
+  }
+
+  if ($cuepoints->totalSize > 0) {
+    $settings['cuepoints'] = true;
+  }
+  else {
+    $settings['cuepoints'] = false;
+  }
+
+
+
+
+  drupal_add_css(drupal_get_path('module', 'om_player').'/css/sharebar.css');
+  drupal_add_css(drupal_get_path('module', 'om_session_listing').'/css/pills.css');
+  drupal_add_css(drupal_get_path('module', 'om_player').'/css/inputs.css');
+  drupal_add_css('https://netdna.bootstrapcdn.com/font-awesome/4.0.3/css/font-awesome.css', array('type' => 'external'));
+  drupal_add_js(array('om_youtube' => $settings), 'setting');
+  drupal_add_js(array('om_archive' => $session->archive_id), 'setting');
+
+  if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] == 'on') {
+    $embed_url = 'https://www.youtube.com/embed/'.$session->video_id;
+  }
+  else {
+    $embed_url = 'http://www.youtube.com/embed/'.$session->video_id;
+  }
+
+  if ($cuepoints->totalSize > 0) {
+    $video .= '<div id="youtube-mode" class="captions">';
+  }
+  else {
+    $video .= '<div id="youtube-mode" class="no-captions">';
+  }
+  $video .= '<div id="youtube-inner">';
+
+  $video .= '<div id="agenda" class="youtube-agenda"></div>';
+  drupal_add_library('om_player', 'flux');
+  drupal_add_library('om_player', 'react');
+  drupal_add_js(drupal_get_path('module', 'om_player').'/js/dist/bundle.js');
+  drupal_add_css(drupal_get_path('module', 'om_player').'/css/youtube.css');
+
+  $video .= '</div>';
+  $video .= '</div>';
+
+  return $video;
+}
+
+/**
+ * Implementation of hook_library()
+ */
+function om_player_library() {
+  $path = "sites/all/libraries/";
+  $libraries = array();
+
+  $libraries['es5-shim'] = array(
+    'title' => 'ES5 Shim',
+    'version' => '4.1.4',
+    'website' => 'https://github.com/es-shims/es5-shim',
+    'js' => array(
+      'sites/all/libraries/es5-shim/es5-shim.min.js' => array(),
+      'sites/all/libraries/es5-shim/es5-sham.min.js' => array()
+    )
+  );
+  $libraries['console-polyfill'] = array(
+    'title' => 'Console Polyfill',
+    'version' => '0.2.1',
+    'website' => 'https://github.com/paulmillr/console-polyfill',
+    'js' => array(
+      'sites/all/libraries/console-polyfill/index.js' => array()
+    )
+  );
+  $libraries['react'] = array(
+      'title' => 'React',
+      'version' => '0.13.3',
+      'js' => array(
+        'sites/all/libraries/react-0.14.3/build/react-with-addons.min.js' => array(),
+        'sites/all/libraries/react-0.14.3/build/react-dom.min.js' => array(),
+        //'https://fb.me/react-0.14.3.min.js' => array(),
+        //'https://fb.me/react-dom-0.14.3.min.js' => array(),
+      ),
+      'dependencies' => array(
+        array('om_player', 'es5-shim'),
+        array('om_player', 'console-polyfill'),
+      ),
+  );
+  $libraries['event-emitter'] = array(
+    'title' => 'Event Emitter',
+    'website' => 'https://www.npmjs.com/package/node-event-emitter',
+    'version' => '0',
+    'js' => array(
+      'sites/all/libraries/event-emitter/event_emitter.min.js' => array(),
+    )
+  );
+  $libraries['flux'] = array(
+      'title' => 'Flux Tools & Dependencies',
+      'version' => '2.1.0',
+      'website' => 'https://github.com/facebook/flux',
+      'js' => array(
+        'sites/all/libraries/flux/Flux.min.js' => array(),
+        //'sites/all/libraries/flux/Flux.js' => array(),
+      ),
+      'dependencies' => array(
+        array('om_player', 'event-emitter'),
+      ),
+  );
+
+  return $libraries;
+}
+
+/**
+ * Build settings based on GET arguments to include in Drupal.settings
+ */
+function om_player_settings($session, $width, $height) {
+  if (empty($session->video_id)) {
+    return false;
+  }
+
+  $settings = array(
+    'youtube_id' => $session->video_id,
+    'width' => $width,
+    'height' => $height,
+    'currentNid' => $session->id,
+    'sharebar' => true 
+  );
+
+  $settings['iframe_mode'] = false;
+
+  if (!empty($_GET['width'])) {
+    $settings['width'] = $_GET['width'];
+  }
+  if (!empty($_GET['height'])) {
+    $settings['height'] = $_GET['height'];
+  }
+  if (!empty($_GET['embedInPoint'])) {
+    $settings['embedInPoint'] = $_GET['embedInPoint'];
+  }
+  if (!empty($_GET['embedOutPoint'])) {
+    $settings['embedOutPoint'] = $_GET['embedOutPoint'];
+  }
+
+  return $settings;
+}
+
+function om_player_youtube_time($seconds) {
+  $hours = ltrim(gmdate("H", $seconds), 0);
+  $minutes = ltrim(gmdate("i", $seconds), 0);
+  $seconds = ltrim(gmdate("s", $seconds), 0);
+  
+  if (!empty($hours)) {
+    $yt_time = $hours.'h'.$minutes.'m'.$seconds.'s';
+  }
+  elseif (!empty($minutes)) {
+    $yt_time = $minutes.'m'.$seconds.'s';
+  }
+  else {
+    $yt_time = $seconds.'s';
+  }
+
+  return $yt_time;
+}

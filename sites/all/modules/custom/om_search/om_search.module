@@ -1,0 +1,244 @@
+<?php
+
+function om_search_menu() {
+  $menu_items = array();
+
+  $menu_items['embed/search'] = array(
+    'title' => t('Search'),
+    //'page callback' => 'om_search_output',
+    'page callback' => 'om_search_page',
+    'access arguments' => array('access content'), 
+    'type' => MENU_CALLBACK
+  );
+
+  $menu_items['search'] = array(
+    'title' => t('Search'),
+    'page callback' => 'om_search_page',
+    'access arguments' => array('access content'), 
+    'type' => MENU_CALLBACK
+  );
+
+  return $menu_items;
+}
+
+function om_search_page() {
+  return om_search_render();
+}
+
+function om_search_render($hide_titles = false) {
+  $output = '';
+  $form = drupal_get_form('om_search_form');
+  $rendered_form = drupal_render($form);
+  $site_info = om_api_client_site_info();
+  $embedded = false;
+  if (arg(0) == 'embed') {
+    $embedded = true;
+  }
+
+  if ($site_info->om_user_settings_embedded_links) {
+    $links_new_tab = true;
+  }
+  else {
+    $links_new_tab = false;
+  }  
+  
+  if (!empty($_GET['string'])) {
+    $sessions = om_search_execute(urldecode($_GET['string'])); 
+    $session_ids = array();
+    if (!empty($sessions)) {
+      foreach ($sessions as $key => $session) {
+        $session_ids[] = $key;
+        if (!empty($session['types']['cuepoints'])) {
+          if (!empty($session['types']['agenda_items'])) {
+            //only use agenda items when there are no timestamped cuepoints
+            unset($sessions[$key]['types']['agenda_items']);
+          }
+        }
+      }
+    }
+
+    if (!empty($sessions)) {
+      foreach($sessions as $key => $session) {
+        if ($session['data']->user_id != $site_info->site_id) {
+          unset($sessions[$key]);
+        }
+      }
+    }
+
+    $search_api_endpoint = OMAPI.'site/'.$site_info->site_id.'/searchlog';
+    drupal_add_js(array('om_search' => array('site_id' => $site_info->site_id, 'session_ids' => $session_ids, 'search' => $_GET['string'], 'api' => $search_api_endpoint)), 'setting');
+
+    $output = theme('om_search_results', array('sessions' => $sessions, 'search_form' => $rendered_form, 'active' => true, 'title' => 'Search', 'hide_titles' => $hide_titles, 'embed' => $embedded, 'links_new_tab' => $links_new_tab, 'search_string' => false)); 
+    $output .= theme('pager');
+  }
+  else {
+    $output = theme('om_search_results', array('sessions' => array(), 'search_form' => $rendered_form, 'active' => false, 'title' => 'Search', 'hide_titles' => $hide_titles, 'embed' => $embedded, 'links_new_tab' => $links_new_tab, 'search_string' => false)); 
+  }
+  
+  drupal_add_css(drupal_get_path('module', 'om_search').'/css/search.css');
+  drupal_add_library('system','ui.tabs');
+  drupal_add_js(drupal_get_path('module', 'om_search').'/js/search_tabs.js');
+  drupal_add_js(drupal_get_path('module', 'om_search').'/js/search_log.js');
+
+  return $output;
+}
+
+function om_search_output() {
+  $output = om_search_render();
+
+  $js = drupal_get_js();
+  $css = drupal_get_css();
+  $output .= $js;
+  $output .= $css;
+
+  print $output;
+}
+
+function om_search_form($form, &$form_state) {
+  $form = array();
+
+  $form['search_wrapper_start'] = array(
+    '#markup' => '<div class="search-form clearfix">'
+  );
+
+
+  if (!empty($_GET['string'])) {
+    $default_search = urldecode($_GET['string']);
+  }
+  else {
+    $default_search = '';
+  }
+
+  $form['search_wrapper'] = array(
+    '#markup' => '<div id="search-input">'
+  );
+  $form['search'] = array(
+    '#type' => 'textfield',
+    '#required' => true,
+    '#default_value' => $default_search,
+    '#title' => 'Search agendas and captions',
+    '#title_display' => 'after'
+  );
+  $form['search_wrapper_closure'] = array(
+    '#markup' => '</div>'
+  );
+  $form['submit'] = array(
+    '#type' => 'submit',
+    '#value' => 'Search',
+  );
+  $form['search_wrapper_end'] = array(
+    '#markup' => '</div>'
+  );
+
+  return $form;
+}
+
+function om_search_form_submit($form, &$form_state) {
+  if (!empty($form_state['values']['search'])) {
+    $search = $form_state['values']['search'];
+    $query_params = om_api_client_url_query();
+    $query = array('string' => urlencode($search));
+
+    if (!empty($query_params)) {
+      $query = array_merge($query, $query_params);
+    } 
+
+    if (arg(0) == 'embed') {
+      drupal_goto('embed/search', array('query' => $query));
+    }
+    else {
+      drupal_goto('search', array('query' => $query));
+    }
+  }
+}
+
+function om_search_execute($search) {
+  $query = array('phrase' => $search);
+  if (!empty($_GET['page']) && is_numeric($_GET['page'])) {
+    $start = ($_GET['page']) * 10;
+    $query['start'] = $start;
+  }
+  if (!empty($_GET['source']) && $_GET['source'] == 'neureka') {
+    $query['source'] = 'neureka';
+  }
+
+  $sessions = om_api_client_call('search', $id = false, $context_type = false, $context_id = false, $query);
+  $page = pager_default_initialize($sessions->totalSize, 10, 0);
+
+  //todo: shouldn't have to do this, may need to adjust API
+  if (!empty($sessions->results) && $sessions->size <= 1) {
+    $first_key = key($sessions->results);
+    if ($first_key == "_empty_") {
+      $sessions->results = false;
+    }
+  }
+  if (!empty($sessions->results)) {
+    $rekey = array();
+    foreach ($sessions->results as $key => $result) {
+      $rekey[$result->session_id] = (array)$result;
+      $rekey[$result->session_id]['types'] = (array) $rekey[$result->session_id]['types'];
+      $types = array();
+      foreach ($rekey[$result->session_id]['types'] as $key => $type) {
+        foreach ($type as $doc_id => $doc) {
+          $types[$key][$doc_id] = (array)$doc;
+        }
+      }
+      $rekey[$result->session_id]['types'] = $types;
+    }
+    $sessions->results = $rekey;
+
+    if (!empty($sessions->results)) {
+      $sessions = om_search_results_by_session($sessions->results);
+    }
+  }
+  else {
+    return false;
+  }
+
+  return $sessions;
+}
+
+function om_search_results_by_session($sessions) {
+  $session_ids = array_keys($sessions);
+  $session_data = om_api_client_call('sessions', $id = $session_ids);
+
+  foreach ($session_data->results as $key => $session) {
+    $sessions[$session->id]['data'] = $session;
+  }
+
+  return $sessions;
+}
+
+function om_search_sort_by_session_score($a, $b) {
+  if ($a['score'] == $b['score']) {
+    return 0;
+  }
+
+  return ($a['score'] > $b['score']) ? -1 : 1;
+}
+
+function om_search_format_sessions($sessions) {
+  $output = '';
+
+  foreach ($sessions as $session_id => $session) {
+    $output .= '<div class="search-row">';
+    $output .= '<h3>'.$session['data']->label.'</h3>';
+    foreach ($session['matches'] as $cat => $cat_results) {
+      if ($cat != 'sessions') {
+        $output .= '<div class="type-matches">';
+        $output .= '<strong>'.$cat.':</strong>';
+        foreach ($cat_results as $key => $cat_result) {
+          $label = implode(' ', $cat_result->fields->label);
+          $output .= '<div class="match">';
+          $output .= $label;
+          $output .= '</div>';
+        }
+        $output .= '</div>';
+      }
+    }
+    $output .= '</div>';
+  }
+
+  return $output;
+}
+

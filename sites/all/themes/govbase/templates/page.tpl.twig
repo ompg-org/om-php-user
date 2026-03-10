@@ -1,0 +1,25 @@
+<div id="page">
+  <div id="main" class="center site-width">
+    {% if page.site_info.om_user_settings_header %}
+      <div id="header">
+        {{ page.site_info.om_user_settings_header|raw }}
+      </div>
+    {% endif %}
+
+    {% if page.site_info.om_user_settings_site_logo %}
+      <div id="banner">
+      	{% if page.site_info.om_user_settings_site_url %}
+          <a href="{{page.site_info.om_user_settings_site_url}}" id="home-link"><img src="{{page.site_info.om_user_settings_site_logo}}"</img></a>
+        {% else %}
+          <img src="{{page.site_info.om_user_settings_site_logo}}"</img>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    <div id="content">
+      {{messages}}
+      {{ page.content }}
+    </div>
+  </div><!-- /#main -->
+  {{ page.footer }}
+</div><!-- /#page -->

@@ -1,0 +1,5 @@
+name = OM API Client 
+description = Provides client upi tility functions for standalone OMPG sites.
+core = 7.x
+package = Open Media System
+php = 5.2.4

@@ -1,0 +1,74 @@
+<?php
+
+/** check for legacy paths on session and if present redirect **/
+function om_redirects_init() {
+  if (empty(menu_get_item())) {
+    $request_uri = $_SERVER['REQUEST_URI'];
+    $request_uri = ltrim($request_uri, '/');
+
+    //attempt to redirect file urls from old OMP
+    if (strpos($request_uri, 'sites/default/files/') !== false) {
+      $pathinfo = pathinfo($request_uri);
+      if (!empty($pathinfo['basename'])) {
+        $legacy_filename = urldecode($pathinfo['basename']);
+        $converted_filename = transliteration_clean_filename($legacy_filename); 
+      	
+	$documents = om_api_client_call('documents', $id = false, $context_type = false, $context_id = false, $query = array('filename' => $converted_filename));
+        if ($documents->totalSize == 1 && !empty($documents->results[0]->url)) {
+          $base = om_api_client_site_base();
+          $url = $documents->results[0]->url;
+          drupal_goto($url, array(), 301);
+        }
+      }
+    }
+    //on 404 check for possible legacy url stored on sessions and redirect
+    else {
+      $alias = urlencode($request_uri);
+
+      $sessions = om_api_client_call('sessions', $id = false, $context_type = false, $context_id = false, $query = array('legacy_alias' => $alias));
+
+      if ($sessions->totalSize == 1 && !empty($sessions->results[0]->url)) {
+        $base = om_api_client_site_base();
+        $url = $base.$sessions->results[0]->url;
+        drupal_goto($url, array(), 301);
+      } 
+    }
+  }
+}
+
+function om_redirects_menu() {
+  $menu_items = array();
+
+  $menu_items['external-redirect'] = array(
+    'title' => t('External Redirects'),
+    'page callback' => 'om_redirects_external_redirect',
+    'page arguments' => array(1,2),
+    'access arguments' => array('access content'), 
+    'type' => MENU_CALLBACK
+  );
+
+  return $menu_items;
+}
+
+function om_redirects_external_redirect($external_session_id, $external_entity_id) {
+  //https://dev-ompg.pantheonsite.io/api/external-lookup/1566/36424
+  $redirect_info = om_api_client_call('redirect', $external_session_id, $context_type = false, $external_entity_id);
+
+  if ($redirect_info->type == "cue_point") {
+    //https://takomapark.open.media/sessions/60494?embedInPoint=7718
+    if ($redirect_info->field_cuepoint_session && $redirect_info->field_cuepoint_seconds_start) {
+      $session_id = $redirect_info->field_cuepoint_session->{LANGUAGE_NONE}[0]->target_id;
+      $start_seconds = $redirect_info->field_cuepoint_seconds_start->{LANGUAGE_NONE}[0]->value;
+      if (is_numeric($session_id) && is_numeric($start_seconds)) {
+        $path = "sessions/".$session_id;
+        drupal_goto($path, array('query' => array('embedInPoint' => $start_seconds)));
+      }
+    }
+  }
+  elseif ($redirect_info->type == "document") {
+    drupal_goto($redirect_info->url);
+  }
+  else {
+    print("No resources were found for this document link."); 
+  }
+}

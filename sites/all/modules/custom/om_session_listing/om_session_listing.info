@@ -1,0 +1,5 @@
+name = OM Session Listing 
+description = Response, tabbed listing of sessions pulled from OM API.
+core = 7.x
+package = Open Media System
+php = 5.2.4

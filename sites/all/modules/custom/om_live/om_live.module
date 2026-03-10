@@ -1,0 +1,161 @@
+<?php
+
+//live buttons go here
+
+function om_live_menu() {
+  $menu_items = array();
+
+  $menu_items['embed/live-buttons'] = array(
+    'title' => t('Live Buttons'),
+    'page callback' => 'om_live_category_buttons_output',
+    'access arguments' => array('access content'), 
+    'type' => MENU_CALLBACK
+  );
+
+  return $menu_items;
+}
+
+function om_live_category_buttons_render() {
+  $output = '';
+  $live_categories = om_live_category_status();
+  
+  drupal_add_css(drupal_get_path('module', 'om_live').'/css/buttons.css');
+  if (!empty($live_categories)) {
+    $output =  om_live_category_buttons($live_categories);
+  }
+
+  return $output;
+}
+
+function om_live_category_buttons_output() {
+  $output = om_live_category_buttons_render();
+
+  $css = drupal_get_css();
+  $output .= $css;
+  print $output;
+}
+
+function om_live_category_status() {
+  $categories = om_live_categories();
+  $sessions = om_live_sessions();
+  if (!empty($categories)) {
+    $merged = om_live_category_session($categories, $sessions);
+    return $merged;
+  }
+  else {
+    return false;
+  }
+}
+
+function om_live_categories() {
+  $categories = om_api_client_call('categories', false, false, false, array('livestream' => 'true')); 
+  if ($categories->totalSize > 0) {
+    if (isset($_GET['category'])) {
+      foreach ($categories->results as $key => $result) {
+        if ($result->id != $_GET['category']) {
+          unset($categories->results[$key]);
+        }
+      }
+    }
+    return $categories->results;
+  }
+  else {
+    return false;
+  }
+}
+
+function om_live_sessions() {
+  $sessions = om_api_client_call('sessions', false, false, false, array('live' => 'true'));
+  if ($sessions->totalSize > 0) {
+    return $sessions->results;
+  }
+  else {
+    return false;
+  }
+}
+
+function om_live_category_session($categories, $sessions) {
+  foreach ($categories as $cat_key => $category) {
+    $categories[$cat_key]->streaming = false;
+    if (!empty($sessions)) {
+      foreach ($sessions as $session) {
+        foreach ($session->categories as $session_category) {
+          if ($session_category->id == $category->id) {
+            $categories[$cat_key]->streaming = true;
+            $categories[$cat_key]->streaming_id = $session->id;
+          }
+        }
+      }
+    }
+  }
+
+  return $categories;
+}
+
+function om_live_category_buttons($categories) {
+  $output = '';
+  $settings = array();
+  $site_info = om_api_client_site_info();
+
+  if (arg(0) == 'embed') {
+    $settings['embed'] = true;
+    if ($site_info->om_user_settings_embedded_links) {
+      $settings['links_new_tab'] = true;
+    }
+    else {
+      $settings['links_new_tab'] = false;
+    }
+  }
+  else {
+    $settings['embed'] = false;
+  }
+
+  $show_inactive = true;
+  if ($site_info->om_user_settings_hide_inactive_buttons) {
+    $all_inactive = true;
+    $show_inactive = false;
+    foreach ($categories as $category) {
+      if ($category->streaming) {
+        $all_inactive = false;
+      }
+    }
+  }
+
+  $output .= '<div class="buttons">';
+  foreach ($categories as $category) {
+    if ($category->streaming) {
+      if($settings['embed']) {
+	      if ($settings['links_new_tab']) {
+      	  $output .= '<a class="btn btn-primary btn-lg" target="_blank" href="/embed/sessions/'.$category->streaming_id.'">';
+	      }
+        else {
+      	  $output .= '<a class="btn btn-primary btn-lg" href="/embed/sessions/'.$category->streaming_id.'">';
+        }
+      }
+      else {
+      	$output .= '<a class="btn btn-primary btn-lg" href="/sessions/'.$category->streaming_id.'">';
+      }
+      $output .= '<span class="btn-txt">'.$category->label .' in session'.'</span>';
+    }
+    else {
+      if ($show_inactive) {
+        $output .= '<button class="btn btn-default btn-lg">';
+        $output .= '<span class="btn-txt">'.$category->label .' not in session'.'</span>';
+      }
+    }
+    if ($category->streaming) {
+      $output .= '</a>';
+    }
+    else {
+      if ($show_inactive) {
+        $output .= '</button>';
+      }
+    }
+  }
+  if ($all_inactive) {
+    $output .= t('There are currently no live meetings.'); 
+  }
+  $output .= '</div>';
+
+  return $output;
+}

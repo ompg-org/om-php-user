@@ -1,0 +1,111 @@
+<?php
+
+function om_legacy_player_menu() {
+  $menu_items = array();
+
+  $menu_items['embed/legacy-player'] = array(
+    'title' => t('OMPG Player'),
+    'page callback' => 'om_player_output',
+    'page arguments' => array(2),
+    'access arguments' => array('access content'), 
+    'type' => MENU_CALLBACK
+  );
+
+  return $menu_items;
+}
+
+function om_legacy_player_output($session_id) {
+  $output = '';
+
+  $output .= om_legacy_player_render($session_id);
+
+  $js = drupal_get_js();
+  $output .= $js;
+
+  $css = drupal_get_css();
+  $output .= $css;
+
+  print $output;
+}
+
+function om_legacy_player_render($session_id) {
+  $session = om_api_client_call('sessions', $session_id);
+  $output = '';
+
+  if ($session) {
+    $output = om_legacy_player_view($session);
+    drupal_add_css(base_path() . 'sessions/'.$session_id.'/player_css', 'external');
+  }
+
+  return $output;
+}
+
+function om_legacy_player_view($session, $width = 525, $height = 295) {
+  //$params = array('hasStartTime' => true, 'isChild' => false, 'status' => 1);
+  //$cuepoints = om_api_client_call('cuepoints', $id = false, $context_type = 'session', $context_id = $session->id, $params); 
+  //$settings = om_player_settings($session, $width, $height);
+  $video = '';
+  $embed_url = '';
+
+  //if (!$settings) {
+    //return '';
+  //}
+
+  //if ($cuepoints->totalSize > 0) {
+    //$settings['cuepoints'] = true;
+  //}
+  //else {
+    //$settings['cuepoints'] = false;
+  //}
+
+  drupal_add_css(drupal_get_path('module', 'om_player').'/css/sharebar.css');
+  drupal_add_css(drupal_get_path('module', 'om_session_listing').'/css/pills.css');
+  drupal_add_css(drupal_get_path('module', 'om_player').'/css/inputs.css');
+  drupal_add_css('https://netdna.bootstrapcdn.com/font-awesome/4.0.3/css/font-awesome.css', array('type' => 'external'));
+  //drupal_add_js(array('om_legacy_player' => $settings), 'setting');
+
+  if (!empty($session->video_url)) {
+    $url = $session->video_url;
+  }
+
+  if ($cuepoints->totalSize > 0) {
+    $video .= '<div id="legacy-mode" class="captions">';
+  }
+  else {
+    $video .= '<div id="legacy-mode" class="no-captions">';
+  }
+  $video .= '<div id="legacy-inner">';
+  $video .= '<video id="my-video" class="video-js" controls preload="auto" width="'.$width.'" height="'.$height.'" data-setup="{}">';
+  $video .= '<source src="'.$url.'" type="video/mp4">';
+  //$video .= '<div id="agenda" class="legacy-agenda"></div>';
+	$video .= '</video>';
+  drupal_add_library('om_legacy_player', 'video-js');
+  //drupal_add_css('https://vjs.zencdn.net/7.2.4/video-js.css', array('type' => 'external'));
+
+  $video .= '</div>';
+  $video .= '</div>';
+  $video .= '<br />';
+
+  return $video;
+}
+
+/**
+ * Implementation of hook_library()
+ */
+function om_legacy_player_library() {
+  $path = "sites/all/libraries/";
+  $libraries = array();
+
+  $libraries['video-js'] = array(
+      'title' => 'Video.js',
+      'version' => '7.2.4',
+      'js' => array(
+        'https://vjs.zencdn.net/7.2.4/video.js' => array(),
+      ),
+      'css' => array(
+        'https://vjs.zencdn.net/7.2.4/video-js.css' => array('type' => 'external')
+      ),
+  );
+
+  return $libraries;
+}

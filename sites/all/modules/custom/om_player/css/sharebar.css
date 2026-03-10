@@ -1,0 +1,187 @@
+/** new **/
+.link input {
+  width: 575px;
+  font-size: 1.2em;
+}
+.embed input {
+  font-size: 1.2em;
+  width: 90%;
+}
+div.link,
+div.embed {
+  clear: both;
+  padding: 10px 0 10px 0;
+}
+
+.tab {
+  float: left;
+  width: 50px;
+  cursor: pointer;
+}
+
+#share-main {
+  clear: both;
+  padding-top: 20px;
+}
+
+.embed-tray {
+  position: relative;
+}
+
+.embed-tray * {
+  text-shadow: none;
+}
+
+#session-video-embed-tray {
+  clear: both;
+}
+#youtube-mode .embed-tray form {
+  margin-top: 20px;
+}
+
+.embed-tray .inner {
+  max-height: 0;
+  transition: max-height 0.15s ease-out;
+  overflow: hidden;
+  padding: 0 15px 0 15px;
+  position: relative;
+}
+.embed-tray .open {
+  max-height: 325px;
+  padding: 0 15px 15px 15px;
+  transition: max-height 0.25s ease-in;
+}
+.embed-tray .open {
+  background-color: #fff;
+}
+
+label.in-point,
+label.out-point {
+  float: left;
+  text-decoration: underline;
+  cursor: pointer;
+  padding-right: 10px;
+  padding-top: 9px;
+}
+.start-end label.active,
+.start-end label.active {
+  text-decoration: underline;
+}
+
+.start,
+.end {
+  float: left;
+  width: 215px;
+  padding: 10px 0 10px 0;
+}
+
+input {
+  width: 75px;
+  margin-right: 10px;
+}
+
+input.active {
+  -moz-appearance: none;
+  outline: none;
+  border: 2px solid #680B00;
+}
+
+.share-show-hide {
+  width: 114px;
+  cursor: pointer;
+  background-color: #337ab7;
+  padding: 5px;
+  color: #fff;
+}
+
+.share-show-hide:hover {
+  background-color: #0069d9;
+}
+
+.btn-download {
+  width: 200px;
+  display: block;
+  cursor: pointer;
+  background-color: #28a745;
+  border: 1px solid #28a745;
+  padding: 5px;
+  color: #fff;
+  margin-bottom: 16px;
+  text-decoration: none;
+}
+
+.btn-download:hover {
+  background-color: #218838;
+  border-color: #218838;
+  text-decoration: none;
+}
+
+.btn-download i {
+  margin-right: 4px;
+}
+
+
+.hidden {
+  display: none;
+}
+
+@media only screen and (max-width: 700px) {
+  .link input {
+    width: 90%;
+  }
+}
+@media only screen and (max-width: 1800px) {
+  .embed-tray .open {
+  }
+}
+@media only screen and (max-width: 500px) {
+  .embed-tray .open {
+  }
+}
+.share-btn {
+  float: left;
+  padding-right: 5px;
+}
+body.html .social-buttons a {
+  color: #fff;
+}
+.share-btn a {
+  display: inline-block;
+  color: #ffffff;
+  border: none;
+  padding: 0.5em;
+  width: 4em;
+  outline: none;
+  text-align: center;
+}
+.share-btn a:hover {
+  color: #eeeeee;
+}
+.share-btn a:active {
+  position: relative;
+  top: 2px;
+  box-shadow: none;
+  color: #e2e2e2;
+  outline: none;
+}
+.share-btn.facebook a {
+  background: #3B5998; 
+}
+.share-btn.twitter a {
+  background: #1da1f2;
+}
+
+.tab-link .embed {
+  display: none;
+}
+.tab-embed .link,
+.tab-embed .social-buttons {
+  display: none;
+}
+.width-height {
+  display: none;
+}
+.se-help {
+  clear: both;
+  font-size: .9em;
+}

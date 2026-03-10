@@ -1,0 +1,89 @@
+<?php
+
+function om_file_cache_menu() {
+  $menu_items = array();
+
+  $menu_items['cache/file/%/clear'] = array(
+    'title' => t('Endpoint to clear cache for a specific file'),
+    'page callback' => 'om_file_cache_clear_file',
+    'page arguments' => array(2),
+    'access arguments' => array('access content'), 
+    'type' => MENU_CALLBACK
+  );
+
+  return $menu_items;
+}
+
+function om_file_cache_clear_file($id) {
+  om_api_client_cache_del($id);
+  print '';
+}
+
+function om_file_cache_get_url($id, $refresh = false) {
+  /**
+  if (!$refresh) {
+    $cache = om_api_client_cache_get($id); 
+    if (!empty($cache)) {
+      $uri = $cache; 
+      if (!empty($uri)) {
+        return file_create_url($uri);
+      }
+    }
+  }**/
+
+  //try to create it
+  $file = om_api_client_call('documents', $id);
+  /**
+  if (!empty($file) && $file->provider != 'google') {
+    $uri = om_file_cache_create_local_copy($file);
+    if (!empty($uri)) {
+      om_api_client_cache_set($id, $uri, 'file');
+      return file_create_url($uri);
+    }
+  }
+  elseif($file->storage == 'external') {
+    if (!empty($file->url)) {
+      om_api_client_cache_del($id);
+      return $file->url;
+    }
+  }**/
+  if (!empty($file->url)) {
+    return $file->url;
+  }
+
+  return false;
+}
+
+function om_file_cache_create_local_copy($api_file) {
+  //todo: may need to incorporate part of the url path into filename
+  //in order to reduce possibility of overwriting
+  $file = file_get_contents($api_file->url);
+  $site_id = om_api_client_site_id();
+  $dir = 'public://'.$site_id.'/documents'; 
+  file_prepare_directory($dir, FILE_CREATE_DIRECTORY);
+
+  if (!empty($file)) {
+    $pathinfo = pathinfo($api_file->url);
+    $filename = $pathinfo['basename'];
+    $destination = $dir.'/'.$filename;
+    $final_path = file_unmanaged_save_data($file, $destination, $replace = FILE_EXISTS_REPLACE); 
+
+    return $final_path;
+  }
+
+  return false;
+}
+
+/**
+function om_file_cache_om_api_client_data_alter($type, &$data) {
+  if ($type == 'sessions' && !empty($data->results)) {
+    foreach ($data->results as $key => $session) {
+      foreach ($session->documents as $doc_key => $document) {
+        $cache_url = om_file_cache_get_url($document->id);
+        if (!empty($cache_url)) {
+          $data->results[$key]->documents[$doc_key]->url = $cache_url;
+        }
+      }
+    }
+  }
+}**/

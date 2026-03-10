@@ -1,0 +1,350 @@
+<?php
+if (!empty($_SERVER['PANTHEON_ENVIRONMENT']) && ($_SERVER['PANTHEON_ENVIRONMENT'] == 'dev' || $_SERVER['PANTHEON_ENVIRONMENT'] == 'test')) {
+  if ($_SERVER['PANTHEON_ENVIRONMENT'] == 'dev') {
+    DEFINE ('OMAPI', 'https://dev-ompg.pantheonsite.io/api/');
+  }
+  elseif ($_SERVER['PANTHEON_ENVIRONMENT'] == 'test') {
+    DEFINE ('OMAPI', 'https://test-ompg.pantheonsite.io/api/');
+  }
+}
+else {
+  DEFINE ('OMAPI', 'https://open.ompnetwork.org/api/');
+}
+
+function om_api_client_menu() {
+  $menu_items = array();
+
+  $menu_items['api-cache/%'] = array(
+    'title' => t('Endpoint to cache and return api calls'),
+    'page callback' => 'om_api_client_endpoint',
+    'page arguments' => array(1,2,3),
+    'access arguments' => array('access content'),
+    'type' => MENU_CALLBACK
+  );
+  $menu_items['cache/clear'] = array(
+    'title' => t('Endpoint to clear default site cache'),
+    'page callback' => 'om_api_client_cache_clear_default',
+    'page arguments' => array(3),
+    'access arguments' => array('access content'),
+    'type' => MENU_CALLBACK
+  );
+  $menu_items['cache/site-info/clear'] = array(
+    'title' => t('Endpoint to clear site info cache'),
+    'page callback' => 'om_api_client_cache_clear_site_info',
+    'page arguments' => array(3),
+    'access arguments' => array('access content'),
+    'type' => MENU_CALLBACK
+  );
+
+  return $menu_items;
+}
+
+function om_api_client_cache_clear_session($session_id) {
+  return;
+}
+
+function om_api_client_cache_clear_default() {
+  $site_id = om_api_client_site_id();
+  om_api_client_cache_clear($site_id, 'default');
+  print '';
+}
+
+function om_api_client_cache_clear_site_info() {
+  $site_id = om_api_client_site_id();
+  om_api_client_cache_clear($site_id, 'site');
+}
+
+/**
+* Implements hook_flush_caches().
+*/
+function om_api_client_flush_caches() {
+  $site_id = om_api_client_site_id();
+  om_api_client_cache_clear($site_id);
+  om_api_client_cache_clear($site_id, 'site');
+
+  return array();
+}
+
+function om_api_client_cache_id() {
+  $cache_id = false;
+  $site_id = om_api_client_site_id();
+
+  if ($site_id) {
+    $cache_id = 'cache_om_api_'.$site_id;
+  }
+
+  return $cache_id;
+}
+
+function om_api_client_endpoint($arg1, $arg2 = false, $arg3 = false) {
+  $query = array();
+
+
+
+  if (count($_GET) > 1) {
+    foreach ($_GET as $key => $value) {
+      if ($key != 'q') {
+        $query[$key] = $value;
+      }
+    }
+  }
+
+
+  if ($arg1 && $arg2 && $arg3) {
+    $data = om_api_client_call($arg3, false, $arg1, $arg2, $query);
+
+  }
+  elseif ($arg1 && $arg2) {
+    $data = om_api_client_call($arg1, $arg2, false, false, $query);
+  }
+  elseif ($arg1) {
+    $data = om_api_client_call($arg1, false, false, false, $query);
+  }
+
+  if (empty($data)) {
+    $data = array();
+  }
+
+  header("content-type:application/json");
+  print drupal_json_encode($data);
+}
+
+function om_api_client_site_info($refresh = false) {
+  $client_id = om_api_client_site_id();
+  $url = OMAPI.'sites/'.$client_id;
+  $site_info = om_api_client_call_fetch($url, 'site', $refresh);
+
+  return $site_info;
+}
+
+
+// Issue API cache is not refreshing
+
+
+function om_api_client_call($type, $id = false, $context_type = false, $context_id = false, $query = array(), $refresh = true) {
+  $site_info = om_api_client_site_info();
+  $data = false;
+
+  if (!om_api_site_info_is_valid($site_info)) {
+    return false;
+  }
+
+  // site info is already cached, we don't need another call
+  if ($type == 'sites') {
+    return $site_info;
+  }
+
+  //special case for redirects which do not follow the normal om api format
+  if ($type == 'redirect') {
+    $url = OMAPI.'external-lookup/'.$site_info->site_id.'/'.$id.'/'.$context_id;
+  }
+  else {
+    $url = om_api_client_call_url($site_info, $type, $id, $context_type, $context_id, $query);
+  }
+
+
+
+  $data = om_api_client_call_fetch($url, 'default', $refresh);
+
+
+
+
+  foreach (module_implements('om_api_client_data_alter') as $module) {
+    $function = $module . '_om_api_client_data_alter';
+    $function($type, $data);
+  }
+
+  return $data;
+}
+
+function om_api_client_call_fetch($url, $type = 'default', $refresh = false) {
+  $cache_id = om_api_client_cache_id();
+  $data = &drupal_static($url);
+
+  // first go to static cache
+  if (isset($data)) {
+    return $data;
+  }
+  // no static cache, check temporary cache
+  else if (!$refresh && $cache_data = om_api_client_cache_get($url)) {
+    $data = $cache_data;
+  }
+  // no cache available
+  else {
+    $result = @file_get_contents($url);
+    if ($result === false) {
+      drupal_set_message('We seem to be experiencing technical difficulties. Some data may be unavailable. Please try back in a few minutes.', 'warning', false);
+      return false;
+    }
+
+    if (!empty($result)) {
+      $data = json_decode($result);
+      $cid = om_api_client_cache_set($url, $data, $type);
+    }
+  }
+
+  return $data;
+}
+
+function om_api_site_info_is_valid($site_info) {
+  if (is_object($site_info) && !empty($site_info->user_id)) {
+    return true;
+  }
+
+  return false;
+}
+
+function om_api_client_call_url($site_info, $type, $id = false, $context_type = false, $context_id = false, $query) {
+  if (!om_api_site_info_is_valid($site_info)) {
+    return false;
+  }
+
+  if (!$id && !$context_type) {
+    $url = OMAPI.'site/'.$site_info->user_id.'/'.$type;
+  }
+  elseif ($id) {
+    if (!is_array($id)) {
+      $url = OMAPI.$type.'/'.$id;
+    }
+    else {
+      $url = OMAPI.$type.'?ids='.implode(',', $id);
+    }
+  }
+  elseif ($context_type && $context_id) {
+    $url = OMAPI.$context_type.'/'.$context_id.'/'.$type;
+  }
+  else {
+    return false;
+  }
+
+  if (!empty($query)) {
+    $url .= '?'.http_build_query($query);
+  }
+
+  return $url;
+}
+
+function om_api_client_site_id() {
+  $site_id = false;
+  $dev_id = 'lakewood';
+  $test_id = 'surpriseaz';
+
+  $parts = explode('.', $_SERVER['HTTP_HOST']);
+  if (count($parts) == 3) {
+    if ($parts[1] == 'ompnetwork' || ($parts[1] == 'open' && $parts[2] == 'media')) {
+      $site_id = $parts[0];
+    }
+    if ($parts[1] == 'pantheonsite') {
+      if ($parts[0] == 'dev-ompg-subsites') {
+        $site_id = $dev_id;
+      }
+      elseif ($parts[0] == 'test-ompg-subsites') {
+        $site_id = $test_id;
+      }
+    }
+  }
+
+  return $site_id;
+}
+
+function om_api_client_site_base() {
+  $client_id = om_api_client_site_id();
+  $base = 'https://'.$client_id.'.ompnetwork.org';
+
+  return $base;
+}
+
+/**
+ * Before we do anything, make sure there is a valid, active
+ * site id present in the domain
+ */
+function om_api_client_init() {
+  if ($client_id = om_api_client_site_id()) {
+    $url = OMAPI.'sites/'.$client_id;
+    $site_info = om_api_client_call_fetch($url, 'site');
+    if (om_api_site_info_is_valid($site_info)) {
+      return;
+    }
+  }
+
+  print 'No site identified by '.$_SERVER['HTTP_HOST'].' was found in the network. Please check for typos in your url.';
+  print '<br />'.'Requested client id: '.$client_id;
+  drupal_exit();
+}
+
+function om_api_client_cache_get($url) {
+  $data = db_query("SELECT data FROM {cache_om_api_client} cache WHERE cache.url = :url", array(':url' => $url))->fetchField();
+  $data = unserialize($data);
+
+  return $data;
+}
+
+function om_api_client_cache_set($url, $data, $type = 'default') {
+  $site_id = om_api_client_site_id();
+  $data = serialize($data);
+
+  if (!empty($site_id)) {
+    $cid = db_merge('cache_om_api_client')
+    ->key(array('url' => $url))
+    ->fields(array(
+      'url' => $url,
+      'site_id' => $site_id,
+      'data' => $data,
+      'type' => $type,
+      'created' => REQUEST_TIME,
+    ))
+    ->execute();
+    return $cid;
+  }
+  else {
+    return false;
+  }
+}
+
+function om_api_client_cache_del($url) {
+  $site_id = om_api_client_site_id();
+
+  $del = db_delete('cache_om_api_client')
+    ->condition('site_id', $site_id)
+    ->condition('url', $url)
+    ->execute();
+
+  return true;
+}
+
+function om_api_client_cache_clear($site_id, $type = 'default') {
+  $clear = db_delete('cache_om_api_client')
+    ->condition('site_id', $site_id)
+    ->condition('type', $type)
+    ->execute();
+
+  return true;
+}
+
+function om_api_client_url_query() {
+  $params = $_GET;
+  $query_string = false;
+  $valid_params = array('display_mode', 'default_tab', 'category');
+  $query_params = array();
+
+  if (!empty($params) && count($params) > 1) {
+    foreach ($params as $key => $param) {
+      if (in_array($key, $valid_params) && !empty($param)) {
+        $query_params[$key] = $param;
+      }
+    }
+  }
+
+  return $query_params;
+}
+
+function om_api_client_url_query_string() {
+  $query_params = om_api_client_url_query();
+  $query_string = false;
+
+  if (!empty($query_params)) {
+    $query_string = http_build_query($query_params);
+  }
+
+  return $query_string;
+}

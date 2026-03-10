@@ -1,0 +1,5 @@
+name = OM Standalone 
+description = Provides utility functions for standalone OMPG sites.
+core = 7.x
+package = Open Media System
+php = 5.2.4

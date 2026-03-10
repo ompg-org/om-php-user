@@ -1,0 +1,5 @@
+name = OM Session View 
+description = Session view component.
+core = 7.x
+package = Open Media System
+php = 5.2.4

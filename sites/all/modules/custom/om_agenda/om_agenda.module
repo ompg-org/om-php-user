@@ -1,0 +1,277 @@
+<?php
+
+function om_agenda_menu() {
+  $menu_items = array();
+
+  $menu_items['embed/agenda'] = array(
+    'title' => t('Agenda'),
+    'page callback' => 'om_agenda_output',
+    'page arguments' => array(2),
+    'access arguments' => array('access content'), 
+    'type' => MENU_CALLBACK
+  );
+
+  return $menu_items;
+}
+
+function om_agenda_output($session_nid) {
+  $output = om_agenda_render($session_nid);
+
+  print $output;
+}
+
+function om_agenda_render($session_nid) {
+  $output = '';
+  $session = om_api_client_call('sessions', $session_nid);
+  $site_info = om_api_client_call('sites');
+  $document_options = array();
+
+  $document = om_agenda_doc_from_session_nid($session, $site_info);
+
+  //set the default doc to the first viable pdf if no agenda present
+  //note that this may be overridden later if minutes are present
+  if (empty($document)) {
+    if (count($session->documents) > 0) {
+      foreach ($session->documents as $session_doc) {
+        //can't use pathinfo due to fragments
+        if (strpos($session_doc->url, '.pdf') !== false) {
+          $document = $session_doc;
+          break;
+        }
+      }
+    }
+  }
+
+  $default_doc = $document;
+
+  if (!empty($site_info->om_user_settings_session_default_document)) {
+    $default_doc_type = $site_info->om_user_settings_session_default_document;
+    if ($default_doc_type == 1) {
+      $default_doc = $document;
+    }
+    elseif ($default_doc_type == 4 || $default_doc_type == 16) {
+      $min_document = om_minutes_doc_from_session($session);
+      if ($min_document) {
+        $default_doc = $min_document;
+      }
+    }
+    else {
+      if (!empty($session->documents)) {
+        foreach ($session->documents as $session_doc) {
+          if ($session_doc->type_id == $default_doc_type) {
+            $default_doc = $session_doc;
+          }
+        }
+      }
+    }
+  }
+  else {
+    $min_document = om_minutes_doc_from_session($session);
+    if ($min_document) {
+      $default_doc = $min_document;
+    }
+  }
+
+
+
+  if ($default_doc && count($session->documents) > 1) {
+    if (!empty($site_info->om_user_settings_session_display_documents) && is_object($site_info->om_user_settings_session_display_documents)) {
+      if ($document) {
+        $document_options = array($document->id => 'Agenda');
+        $document_vars = array($document->id => om_agenda_document_url($document));
+      }
+
+
+
+      foreach ($site_info->om_user_settings_session_display_documents as $key => $doc_type) {
+        foreach ($session->documents as $key => $other_doc) {
+          if ($other_doc->type_id == $doc_type) {
+            $document_vars[$other_doc->id] = om_agenda_document_url($other_doc);
+            
+
+            if (!empty($other_doc->label)) {
+              $document_options[$other_doc->id] = $other_doc->label;
+            } elseif ($other_doc->type == 'Interactive HTML Agenda') {
+							$document_options[$other_doc->id] = $other_doc->type;
+						} else {
+              $document_options[$other_doc->id] = $other_doc->type;
+            }
+            if ($other_doc->type_id == 4) {
+							om_agenda_move_to_top($document_options, $other_doc->id);
+            }
+          }
+        }
+      }
+
+      //if HTML agenda AND agenda, remove HTML
+      //if HTML minutes AND minutes, remove HTML
+      $agenda_index = false;
+      $html_agenda_index = false;
+      $minutes_index = false;
+      $html_minutes_index = false;
+      foreach ($document_options as $key => $document_option) {
+        switch($document_option) {
+          case 'Agenda':
+            $agenda_index = $key;
+            break;
+					case 'HTML Agenda':
+						$document_options[$key] = "Agenda";
+						$html_agenda_index = $key;
+						break;
+          case 'Interactive HTML Agenda':
+            $document_options[$key] = "Interactive HTML Agenda";
+
+            break;
+          case 'Minutes':
+            $minutes_index = $key;
+            break;
+          case 'HTML Minutes':
+            $document_options[$key] = "Minutes";
+            $html_minutes_index = $key;
+            break;
+        }
+      }
+      if ($agenda_index && $html_agenda_index) {
+        unset($document_options[$html_agenda_index]);
+        unset($document_vars[$html_agenda_index]);
+      }
+      if ($minutes_index && $html_minutes_index) {
+        unset($document_options[$html_minutes_index]);
+        unset($document_vars[$html_minutes_index]);
+      }
+
+
+      drupal_add_js(drupal_get_path('module', 'om_agenda').'/js/document_switcher.js');
+      drupal_add_js(array('om_agendas' => array('document_options' => $document_vars)), 'setting');
+    }
+  }
+
+  
+  if (!empty($document_options)) {
+    $output .= '<select id="document-selector">';
+    foreach ($document_options as $doc_id => $doc_label) {
+      if ($doc_id == $default_doc->id) {
+        $output .= '<option value="'.$doc_id.'" selected="selected">'.$doc_label.'</option>';
+      }
+      else {
+        $output .= '<option value="'.$doc_id.'">'.$doc_label.'</option>';
+      }
+    }
+    $output .= '</select>';
+  }
+  
+  if ($default_doc) {
+    if (!empty($default_doc->url)) {
+      if ($default_doc->provider == 'om_novus') {
+        $output .= om_agenda_html_embed($default_doc);
+      }
+      else {
+       $output .= om_agenda_pdf_embed($default_doc);
+      }
+    }
+  }
+
+  return $output;
+}
+
+function om_agenda_move_to_top(&$array, $key) {
+  $temp = array($key => $array[$key]);
+  unset($array[$key]);
+  $array = $temp + $array;
+}
+
+function om_minutes_doc_from_session($session) {
+  if (!empty($session->documents)) {
+    foreach ($session->documents as $key => $document) {
+      if ($document->type_id == 4) {
+        return $document;
+      }
+    }
+
+    //fall back on html imported minutes
+    foreach ($session->documents as $key => $document) {
+      if ($document->type_id == 16) {
+        return $document;
+      }
+    }
+  }
+
+  return false;
+}
+
+function om_agenda_doc_from_session_nid($session, $site_info) {
+  if (!empty($site_info->om_agendas_document_type) && !empty($session->documents)) {
+    foreach ($session->documents as $key => $document) {
+      if ($document->type_id == $site_info->om_agendas_document_type) {
+        return $document;
+      }
+    }
+  }
+
+  //fall back on html agenda if available for migrated content
+  foreach ($session->documents as $key => $document) {
+    if ($document->type_id == 14) {
+      return $document;
+    }
+  }
+
+  return false;
+}
+
+function om_agenda_pdf_embed($document, $width = '100%', $height = '1200px') {
+  $url = om_agenda_document_url($document);
+  $view = '<iframe id="document" src="'.$url.'" width="'.$width.'" height="'.$height.'"></iframe>';
+	$view .= '<iframe id="interactive-html-agenda" style="display: none;" src="" width="'.$width.'" height="'.$height.'"></iframe>';
+
+  return $view;
+}
+
+function om_agenda_html_embed($document, $width = '100%', $height = '1200px') {
+  $view = '<iframe id="document" src="'.$document->url.'" width="'.$width.'" height="'.$height.'"></iframe>';
+
+  return $view;
+}
+
+function om_agenda_document_url($document) {
+  global $base_url;
+
+  $url = $document->url;
+
+  //html files do not need any special url transformation
+  if ($document->provider == 'om_novus' || strpos($url, '.html') !== false) {
+    return $url;
+  }
+
+
+
+
+  //html files do not need any special url transformation
+  if ($document->provider == 'om_boardsync' || strpos($url, '.html') !== false) {
+    return $url;
+  }
+
+  if ($document->type == 'Interactive HTML Agenda') {
+		return $url;
+	}
+	//use pdfjs for all non-google hosted docs
+  if (strpos($url, 'docs.google.com') === false) {   //use pdfjs for all non-google hosted docs
+    //use cors server for external provider docs
+
+
+
+
+    if (!empty($document->agenda_provider_id) && $document->storage == 'external') {
+      $cors_url = 'https://cors.open.media?url='.urlencode($url);
+      $url = $base_url.'/sites/all/libraries/pdfjs/web/viewer.html?file='.urlencode($cors_url);
+    }
+    else {
+      $url = $base_url.'/sites/all/libraries/pdfjs/web/viewer.html?file='.urlencode($url);
+    }
+  }
+  //google viewer for everything else
+  else {
+    $url = $url.'?embedded=true';
+  }
+
+  return $url;
+}

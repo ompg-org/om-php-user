@@ -1,0 +1,144 @@
+<?php
+
+function om_standalone_menu() {
+  $items = array();
+
+  $items['home'] = array(
+    'title' => t('OMPG Standalone Endpoint'),
+    'page callback' => 'om_standalone_base',
+    'access arguments' => array('access content'),
+    'type' => MENU_CALLBACK
+  );
+
+  $items['embed/full'] = array(
+    'title' => t('Full site embed'),
+    'page callback' => 'om_standalone_output',
+    'access arguments' => array('access content'),
+    'type' => MENU_CALLBACK
+  );
+
+  $items['site_css'] = array(
+    'title' => t('Dynamically generated site standalone specific styles'),
+    'page callback' => 'om_standalone_site_css',
+    'access arguments' => array('access content'),
+    'type' => MENU_CALLBACK
+  );
+
+  $items['custom_all'] = array(
+    'title' => t('Dynamically generated site specific styles'),
+    'page callback' => 'om_standalone_site_css_all',
+    'access arguments' => array('access content'),
+    'type' => MENU_CALLBACK
+  );
+
+  return $items;
+}
+
+function om_standalone_base() {
+  drupal_set_title('Live and Archived Meetings');
+  return om_standalone_render();
+}
+
+function om_standalone_init() {
+  $site_info = om_api_client_call('sites');
+
+  //get the font embed done first
+  if (!empty($site_info->om_user_settings_site_font_embed)) {
+    $element = array(
+      '#type' => 'markup',
+      '#markup' => $site_info->om_user_settings_site_font_embed,
+    );
+    drupal_add_html_head($element, 'font-embed');
+  }
+
+  if (!empty($site_info->om_user_settings_css_file)) {
+    drupal_add_css($site_info->om_user_settings_css_file, array('type' => 'external', 'group' => 100, 'weight' => 100, 'every_page' => TRUE));
+  }
+
+  drupal_add_css(base_path() . 'custom_all', array('type' => 'external', 'group' => 100, 'weight' => 99, 'every_page' => TRUE));
+
+  if (!om_standalone_is_embedded()) {
+    drupal_add_css(base_path() . 'site_css', array('type' => 'external', 'group' => 100, 'weight' => 99));
+  }
+
+  drupal_add_js('//use.typekit.net/ifi3apc.js', 'external');
+  drupal_add_js('try{Typekit.load();}catch(e){}', 'inline', 'page_bottom');
+  drupal_add_js(drupal_get_path('module', 'om_standalone').'/js/ga.js');
+}
+
+function om_standalone_render() {
+  $site_info = om_api_client_call('sites');
+  $live_categories = om_live_category_buttons_render();
+  $search = om_search_render($hide_titles = true);
+  $listing = om_session_listing_render(); 
+
+  if (!empty($site_info->om_user_settings_status_embed)) {
+    $live_class = 'channel-active';
+  }
+  else {
+    $live_class = 'channel-inactive';
+  }
+
+  $output = theme('om_standalone_page', array('site_info' => $site_info, 'live_categories' => $live_categories, 'search' => $search, 'listing' => $listing, 'live_class' => $live_class));
+
+  return $output;
+}
+
+function om_standalone_output() {
+  $output = om_standalone_render();
+
+  $js = drupal_get_js();
+  $css = drupal_get_css();
+  $output .= $js;
+  $output .= $css;
+
+  print $output;
+}
+
+function om_standalone_site_css() {
+  $site_info = om_api_client_call('sites');
+  $css = '/** custom site styles **/'."\n";
+
+  if (!empty($site_info->om_user_settings_site_bg)) {
+    $css .= 'body { background-image: url("'.$site_info->om_user_settings_site_bg.'"); background-repeat:no-repeat; background-attachment:fixed; background-size:cover; }'."\n";
+  }
+
+  header('Content-type: text/css');
+  print $css;
+}
+
+function om_standalone_site_css_all() {
+  $site_info = om_api_client_call('sites');
+  $css = '/** custom site styles for embedded and standalone **/'."\n";
+
+  if (!empty($site_info->om_user_settings_site_font)) {
+    $css .= 'body { '.$site_info->om_user_settings_site_font.' }';
+  }
+
+  if (!empty($site_info->om_user_settings_site_header_font)) {
+    $css .= 'body h2 { '.$site_info->om_user_settings_site_header_font.' }';
+  }
+
+  if (!empty($site_info->om_user_settings_site_header_color)) {
+    $css .= 'body h2, body h1 { color: '.$site_info->om_user_settings_site_header_color.' }';
+  }
+
+  if (!empty($site_info->om_user_settings_site_header_style)) {
+    $css .= 'body h2, body h1 { text-transform: '.$site_info->om_user_settings_site_header_style.' }';
+  }
+
+  if (!empty($site_info->om_user_settings_site_link_color)) {
+    $css .= 'body a { color: '.$site_info->om_user_settings_site_link_color.' }';
+  }
+
+  header('Content-type: text/css');
+  print $css;
+}
+
+function om_standalone_is_embedded() {
+  if (arg(0) == 'embed') {
+    return true;
+  }
+
+  return false;
+}

@@ -1,0 +1,17 @@
+name = OMP Gov Base Theme
+description = A minimal foundation for a clean and sustainable Drupal theme.
+core = 7.x
+engine = twig
+
+; Regions
+regions[left] = Left Sidebar
+regions[header] = Header
+regions[content] = Content
+regions[footer] = Footer
+
+; Stylesheets
+stylesheets[all][] = css/base.css
+stylesheets[all][] = css/layout.css
+stylesheets[all][] = css/objects.css
+stylesheets[all][] = css/fragments.css
+stylesheets[all][] = css/media-queries.css

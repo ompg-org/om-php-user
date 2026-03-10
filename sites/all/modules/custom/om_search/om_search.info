@@ -1,0 +1,5 @@
+name = OM Search View 
+description = Search view component.
+core = 7.x
+package = Open Media System
+php = 5.2.4

@@ -1,0 +1,56 @@
+{% if not hide_titles %}
+  <a href="{{site_base}}" class="btn">Return to Session Listing</a>
+  <h1 class="title" id="page-title">{{title}}</h1>
+{% endif %}
+<div id="search-results">
+  {{messages}}
+  <div id="search-form">
+    {{search_form}}
+  </div>
+
+  {% if sessions and not sessions.limit %}
+    <h2>Results:</h2>
+    {% for session in sessions %}
+      <div class="search-row clearfix">
+        <div class="session-image">
+          <img src="{{session.data.video_image_url}}" />
+          <div class="session-image-overlay">
+            <a href="/sessions/{{ session.data.id }}{{query_base}}" class="search-link" data-sessionid={{ session.data.id }} data-type="session" data-type-id={{ session.data.id }}><h3>{{session.data.label}}</h3></a>
+          </div>
+        </div>
+        <div id="search-tabs-{{session.data.id}}">
+          <ul>
+          {% if not session.types %}
+            <li><a href="#title-{{session.data.id}}">Title</a></li>
+          {% endif %}
+          {% for match_key, match_value in session.types %}
+            <li><a href="#{{match_key}}-{{session.data.id}}">{{match_labels[match_key]}} ({{match_value|length}})</a></li>
+          {% endfor %}
+          </ul>
+	  {% if not session.types %}
+            <div id="title-{{session.data.id}}" class="match-title">
+              <a href="{{link_base}}sessions/{{ session.data.id }}?{{query_add}}" class="search-link" data-sessionid={{ session.data.id }} data-type="cuepoint" data-type-id="title">{{ session.data.label }}</a>
+	    </div>
+          {% endif %}
+          {% for match_key, match_value in session.types %}
+            <div id="{{match_key}}-{{session.data.id}}" class="match-category">
+              {% for match_id, match in match_value %}
+                <div class="match">
+                  {% if match_key == 'captions' %}
+                  <a href="{{link_base}}sessions/{{ session.data.id }}?embedInPoint={{match.seconds_start}}{{query_add}}" class="search-link" data-sessionid={{ session.data.id }} data-type="caption" data-type-id={{ match_id }}>{{ match.seconds_start_human }}:</a> "{{ match.label_before }}... {{ match.label }} ...{{match.label_after}}"
+                  {% elseif match_key == 'cuepoints' %}
+                    <a href="{{link_base}}sessions/{{ session.data.id }}?embedInPoint={{match.seconds_start}}{{query_add}}" class="search-link" data-sessionid={{ session.data.id }} data-type="cuepoint" data-type-id={{ match_id }}>{{ match.seconds_start_human }}:</a> "{{ match.label }}</a>"
+                  {% else %}
+                    {{ match.label }}
+                  {% endif %}
+                </div>
+              {% endfor %}
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+  {% elseif active %}
+    <div class="search-row">No results were found matching your search criteria.</div>
+  {% endif %}
+</div>

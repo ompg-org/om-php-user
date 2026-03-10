@@ -1,0 +1,5 @@
+name = OM Redirects 
+description = Migration oriented redirects.
+core = 7.x
+package = Open Media System
+php = 5.2.4

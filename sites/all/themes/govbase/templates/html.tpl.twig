@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+  <!--[if IEMobile 7]><html class="iem7" ><![endif]-->
+  <!--[if lte IE 6]><html class="lt-ie9 lt-ie8 lt-ie7" ><![endif]-->
+  <!--[if (IE 7)&(!IEMobile)]><html class="lt-ie9 lt-ie8" ><![endif]-->
+  <!--[if IE 8]><html class="lt-ie9" ><![endif]-->
+  <!--[if (gte IE 9)|(gt IEMobile 7)]><!--><html {{rdf_namespaces}}><!--<![endif]-->
+  <head>
+    {{head}}
+    <title>{{head_title}}</title>
+    <meta http-equiv="cleartype" content="on">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {{styles}}
+  </head>
+  <body class="{{classes}}" onload="scroll(0,0);" {{attributes}}>
+    {{page}}
+    {% if header_scripts %}
+      {{header_scripts}}
+    {% endif %}
+    
+    {% if footer_scripts %}
+      {{footer_scripts}}
+    {% endif %}
+
+<script>
+jQuery(window).load(function() {
+  jQuery('#agenda-list li').each(function(e){
+    var html = jQuery.parseHTML( jQuery(this).find('label').text());
+    jQuery(this).find('label').html('').append(html[0]);
+
+  });
+});
+
+var options = jQuery('select#document-selector option');
+var arr = options.map(function(_, o) { return { t: jQuery(o).text(), v: o.value, s: o.selected }; }).get();
+arr.sort(function(o1, o2) { return o1.t > o2.t ? 1 : o1.t < o2.t ? -1 : 0; });
+options.each(function(i, o) {
+//    console.log(arr[i].t);
+//    console.log(arr[i].s);
+    o.value = arr[i].v;
+    o.selected = arr[i].s;
+    jQuery(o).text(arr[i].t);
+});
+
+</script>
+  </body>
+</html>

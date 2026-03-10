@@ -1,0 +1,25 @@
+{% if embed and links_new_tab == false and share_method != 'embed' %}
+  <a href="{{site_base}}" class="btn">Return to Session Listing</a>
+{% elseif !embed %}
+  <a href="{{site_base}}" class="btn">Return to Session Listing</a>
+{% endif %}
+<h1 class="title" id="page-title">{{title}}</h1>
+<div id="session">
+  {{messages}}
+  <div id="region-player">
+    <div id="video">
+      {{player}}
+    </div>
+    <div id="status">
+      {{status}}
+    </div>
+  </div>
+  {% if description %}
+    <div id="description">
+      {{description|raw}}
+    </div>
+  {% endif %}
+  <div id="region-agenda">
+    {{agenda}}
+  </div>
+</div>

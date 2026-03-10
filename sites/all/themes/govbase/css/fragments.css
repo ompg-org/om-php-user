@@ -1,0 +1,19 @@
+/**
+ * Clean Area
+ */
+.live-links h3 {
+  margin-top: 0;
+}
+
+a {
+  color: #337ab7;
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+select#document-selector {
+	margin-bottom: 10px;
+  float: right;
+}

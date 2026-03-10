@@ -1,0 +1,25 @@
+{
+  "name": "om_player",
+  "version": "1.0.0",
+  "description": "Player and sharebar",
+  "main": "js/clickable_agendas.js",
+  "dependencies": {
+    "babel-core": "^6.3.17",
+    "babel-loader": "^6.2.0",
+    "babel-plugin-transform-react-jsx": "^6.3.13",
+    "babel-preset-es2015": "^6.3.13",
+    "babel-preset-react": "^6.3.13",
+    "babel-preset-stage-2": "^6.17.0",
+    "classnames": "^2.2.5",
+    "immutable": "^3.8.2",
+    "keymirror": "^0.1.1",
+    "moment": "^2.24.0",
+    "react-router": "^2.6.1",
+    "webpack": "^1.12.9"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "author": "bhiatt",
+  "license": "ISC"
+}
